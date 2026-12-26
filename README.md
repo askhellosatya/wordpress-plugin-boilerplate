@@ -41,9 +41,12 @@ Rename it with one command and start building.
   are easy.
 
 **Using Claude Code?** The [wp-repo-standard](https://github.com/wpgenius/wp-repo-standard)
-plugin does the setup for you: `/wp-repo-standard:new` starts a plugin from this
-boilerplate, and `/wp-repo-standard:adopt` brings any existing plugin or theme repo
-up to the same workflow. See [With Claude Code](#with-claude-code-optional).
+plugin, listed in the [Claude plugin directory](https://claude.ai/customize/plugins/id/79b782a9-6c8c-41f9-bef5-64db744f573e%40anthropic-plugin-directory), does the setup for you:
+`/wp-repo-standard:new` starts a plugin from this boilerplate (or a theme from the
+[classic](https://github.com/wpgenius/wordpress-classic-theme-boilerplate) or [block](https://github.com/wpgenius/wordpress-block-theme-boilerplate) theme starter),
+`/wp-repo-standard:adopt` brings any existing plugin or theme repo up to the same
+workflow, and `/wp-repo-standard:submit` and `/wp-repo-standard:assets` help with
+WordPress.org. See [With Claude Code](#with-claude-code-optional).
 
 ## Screenshots
 
@@ -99,7 +102,8 @@ the [GitHub CLI](https://cli.github.com) signed in with `gh auth login`.
 The examples create a plugin called **Acme Events**; use your own names.
 
 > **Tip:** with Claude Code, `/wp-repo-standard:new` runs all of these steps for you,
-> including the GitHub repo and its settings. Install it once:
+> including the GitHub repo and its settings. Install it once from the
+> [Claude plugin directory](https://claude.ai/customize/plugins/id/79b782a9-6c8c-41f9-bef5-64db744f573e%40anthropic-plugin-directory), or with
 > `/plugin marketplace add wpgenius/wp-repo-standard`, then
 > `/plugin install wp-repo-standard@wpgenius`.
 
@@ -287,7 +291,7 @@ composer install
 | `npm ci` | Install the JS tools |
 | `npm run build` / `npm start` | Build the blocks into `build/` (once / watch) |
 | `npm run lint` | JS and CSS lint |
-| `bin/presubmit/run.sh` | Pre-submission checks in WordPress Playground (no Docker): Plugin Check with experimental checks, and a `WP_DEBUG` run on the lowest and newest PHP. See [Submitting to WordPress.org](#submitting-to-wordpressorg) |
+| `bin/presubmit/run.sh` | Pre-submission checks in WordPress Playground (no Docker): Plugin Check with experimental checks, a `WP_DEBUG` run on the lowest and newest PHP, and a plugin name check. See [Submitting to WordPress.org](#submitting-to-wordpressorg) |
 
 Commit `build/` after changing a block; CI fails if it is out of date. `npm run build`
 also adds the `ABSPATH` guard to the generated `build/*/*.asset.php` files
@@ -377,14 +381,34 @@ Before you submit (and before big releases):
    "View details" popup is for private plugins). Plugin Check's warnings about the
    word "plugin" in the name and the `myplugin_` prefix come from the boilerplate's
    own names and go away.
-2. In `readme.txt`: your WordPress.org username in `Contributors`, a short
+2. Check the name before you settle on it (it becomes the slug, which can't change):
+
+   ```bash
+   bin/presubmit/name-check.sh "Candidate Name"
+   ```
+
+   It checks the naming rules (at least 5 letters or digits, no placeholder,
+   banned and discouraged terms, trademarks in the slug), whether the slug is free
+   on WordPress.org, and the directory search for similar names, and ends with
+   `name_check=blocked`, `review` or `clear`. Without a name it checks the plugin's
+   own (header and readme names must match). Whether a name is too generic or too
+   close to a listed plugin is left to you, or to Claude Code with the report in
+   `release/presubmit/`.
+3. In `readme.txt`: your WordPress.org username in `Contributors`, a short
    description that matches the plugin header `Description`, `Tested up to` = the
    latest WordPress, and the **External services** section: every outside service
    the plugin calls, when, what it sends, with links to its terms and privacy policy
-   (or "does not connect to any external service").
-3. List bundled third-party code with its licence in `THIRD-PARTY-NOTICES.txt`
+   (or "does not connect to any external service"). Fill in the
+   **Source code and build** section too: reviewers reject compiled code without
+   its human-readable source (guideline 4). It gives your public repository URL
+   (`bin/rename.sh --github owner/name` fills it in), which source folder builds
+   which `build/` folder, `npm install` / `npm run build` with the Node version
+   from `engines` in `package.json`, and a link to the source repository of every
+   bundled library. The `blocks/` sources ship in the zip next to `build/`; keep
+   any other source of compiled files out of `.distignore` as well.
+4. List bundled third-party code with its licence in `THIRD-PARTY-NOTICES.txt`
    (minified builds drop licence banners).
-4. Run the checks on the plugin as it ships:
+5. Run the checks on the plugin as it ships:
 
    ```bash
    bin/presubmit/run.sh
@@ -393,7 +417,8 @@ Before you submit (and before big releases):
    Plugin Check (static and experimental checks), then a clean site with `WP_DEBUG`
    on the lowest and newest PHP: no output on activation, blocks and shortcode render,
    no plugin assets or notices on other admin screens, cron removed on deactivation,
-   nothing left after uninstall, no PHP notices. Results are in `release/presubmit/`.
+   nothing left after uninstall, no PHP notices, and the name check (report only;
+   not in CI). Results are in `release/presubmit/`.
    Ask Claude Code to review the plugin against the directory guidelines too (the
    `wp-plugin-directory-guidelines` skill).
 
@@ -427,6 +452,18 @@ Actions tab with *deploy* unticked. For `wporg` that test checks the slug and th
 the plugin's SVN repo exists, not the password: plugin SVN is publicly readable,
 so a wrong `SVN_PASSWORD` shows up only when the first release is committed.
 
+**WordPress.org directory images.** For `wporg`, `trunk/` and `tags/X.Y.Z/` get
+the released plugin files, but `assets/` (icon, banner, screenshots) is taken
+from `.wordpress-org/` on the default branch, not from the release tag: an
+images-only PR makes no release, so the tag would still hold the old images.
+With no `.wordpress-org/` on the default branch, `assets/` is left alone. A run
+with *deploy* unticked lists the images that would go out.
+
+To upload images merged after a version was already deployed, run **Deploy**
+manually with *assets_only* and *deploy* ticked. It commits only `assets/` (no
+trunk, no new tag), so it works even though `tags/X.Y.Z` already exists; it
+still needs `DEPLOY_ENABLED=true` and works only with `DEPLOY_METHOD=wporg`.
+
 ## Bring an existing plugin or theme up to the standard
 
 Everything under [How changes ship](#how-changes-ship) and [Deploys](#deploys) works
@@ -435,7 +472,8 @@ in any WordPress plugin or theme repo, not only in plugins started from this one
 ### With Claude Code (optional)
 
 The Claude Code plugin **[wp-repo-standard](https://github.com/wpgenius/wp-repo-standard)**
-does all of this for you. Install it once:
+does all of this for you. Install it once from the
+[Claude plugin directory](https://claude.ai/customize/plugins/id/79b782a9-6c8c-41f9-bef5-64db744f573e%40anthropic-plugin-directory) (Verified), or from its marketplace:
 
 ```bash
 claude plugin marketplace add wpgenius/wp-repo-standard
@@ -446,12 +484,14 @@ claude plugin install wp-repo-standard@wpgenius
 ```
 
 Inside Claude Code the same is `/plugin marketplace add wpgenius/wp-repo-standard`
-and then `/plugin install wp-repo-standard@wpgenius`. It adds two commands, available in every repo:
+and then `/plugin install wp-repo-standard@wpgenius`. It adds four commands, available in every repo:
 
 | Command | What it does |
 |---|---|
+| `/wp-repo-standard:new` | Asks whether you're making a plugin, a classic theme or a block theme, then starts it from the matching starter (this repo, [wordpress-classic-theme-boilerplate](https://github.com/wpgenius/wordpress-classic-theme-boilerplate) or [wordpress-block-theme-boilerplate](https://github.com/wpgenius/wordpress-block-theme-boilerplate)): the rename steps, version 1.0.0, the GitHub repo and its settings. |
 | `/wp-repo-standard:adopt` | Audits the current plugin or theme repo against this standard, then adds the files and GitHub settings in one pull request (one issue per change). Code restructuring is only proposed. |
-| `/wp-repo-standard:new` | Starts a new plugin from this boilerplate: the rename steps above, version 1.0.0, the GitHub repo and its settings. |
+| `/wp-repo-standard:submit` | Gets a plugin or theme through WordPress.org review: audits it against what reviewers flag, fixes findings in one pull request, drafts replies to review emails, then sets up WordPress.org deploys. |
+| `/wp-repo-standard:assets` | Makes a plugin's WordPress.org icon, banner and screenshots in `.wordpress-org/`. |
 
 The commands always use the latest `main` of this repo, so changes to the standard
 reach them without a plugin update. Issues and changes to the plugin itself belong in
@@ -510,7 +550,7 @@ src/
 │   └── Example.php       "Items" post type, taxonomy, admin column
 └── Blocks/
     └── Blocks.php        registers every block in build/
-blocks/example/           dynamic block source (block.json, edit.js, render.php) → npm run build → build/
+blocks/example/           dynamic block source (block.json, edit.js, render.php) → npm run build → build/ (both ship)
 blocks/interactive/       Interactivity API block: render.php + view.js (data-wp-* directives)
 templates/                HTML templates; themes override them in <theme>/wordpress-plugin-boilerplate/
 assets/                   admin and front-end CSS/JS
